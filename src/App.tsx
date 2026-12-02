@@ -48,28 +48,6 @@ function localizedDestination(d: Destination, language: Language): Destination {
   }
 }
 
-function loadSpeechVoices(synthesis: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> {
-  const available = synthesis.getVoices()
-  if (available.length) return Promise.resolve(available)
-
-  return new Promise((resolve) => {
-    let timeoutId: number | undefined
-    let settled = false
-    const finish = () => {
-      if (settled) return
-      settled = true
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId)
-      synthesis.removeEventListener('voiceschanged', finish)
-      resolve(synthesis.getVoices())
-    }
-
-    synthesis.addEventListener('voiceschanged', finish, { once: true })
-    const refreshed = synthesis.getVoices()
-    if (refreshed.length) finish()
-    else timeoutId = window.setTimeout(finish, 1500)
-  })
-}
-
 function localizedExperience<T extends { id: string; name: string; category: string; description: string }>(experience: T, language: Language): T {
   return {
     ...experience,
@@ -426,24 +404,14 @@ function DestinationDetails({notify}:{notify:(text:string)=>void}) {
   const d=localizedDestination(foundDestination??destinations[0], language)
   const [saved,setSaved]=useStored<string[]>('ym-saved-destinations',[])
   const isSaved=saved.includes(d.id)
-  const [audioState,setAudioState]=useState<'idle'|'loading'|'playing'|'paused'>('idle')
+  const [audioState,setAudioState]=useState<'idle'|'playing'|'paused'>('idle')
   const [previewOpen,setPreviewOpen]=useState(false)
   const narrationRef=useRef<SpeechSynthesisUtterance|null>(null)
-  const narrationRequestRef=useRef(0)
   const previewTriggerRef=useRef<HTMLButtonElement|null>(null)
   const previewCloseRef=useRef<HTMLButtonElement|null>(null)
   const nearbyDestinations=destinations.filter((destination)=>destination.city===d.city&&destination.id!==d.id)
 
-  useEffect(()=>{
-    narrationRequestRef.current += 1
-    window.speechSynthesis?.cancel()
-    narrationRef.current = null
-    setAudioState('idle')
-    return () => {
-      narrationRequestRef.current += 1
-      window.speechSynthesis?.cancel()
-    }
-  },[id,language])
+  useEffect(()=>()=>{window.speechSynthesis?.cancel()},[id])
   useEffect(()=>{
     if(!previewOpen)return
     const previousOverflow=document.body.style.overflow
@@ -455,79 +423,20 @@ function DestinationDetails({notify}:{notify:(text:string)=>void}) {
     return ()=>{document.body.style.overflow=previousOverflow;document.removeEventListener('keydown',closeOnEscape);previewTrigger?.focus()}
   },[previewOpen])
 
-  const playNarration=async()=>{
-    if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined'){
-      notify(t('Audio narration is not supported by this browser'))
-      return
-    }
-    if(audioState==='loading')return
-    if(audioState==='paused'&&narrationRef.current){
-      window.speechSynthesis.resume()
-      setAudioState('playing')
-      return
-    }
-    if(audioState==='playing'){
-      window.speechSynthesis.pause()
-      setAudioState('paused')
-      return
-    }
-
-    const requestId=++narrationRequestRef.current
-    setAudioState('loading')
-    try{
-      const voices=await loadSpeechVoices(window.speechSynthesis)
-      if(requestId!==narrationRequestRef.current)return
-
-      const speechLanguage=language==='हिन्दी'?'hi-IN':'en-IN'
-      const languageCode=speechLanguage.split('-')[0].toLowerCase()
-      const matchingVoices=voices.filter(voice=>voice.lang.toLowerCase().replace('_','-').split('-')[0]===languageCode)
-      const selectedVoice=matchingVoices.find(voice=>voice.lang.toLowerCase().replace('_','-')===speechLanguage.toLowerCase()&&voice.localService)
-        ??matchingVoices.find(voice=>voice.lang.toLowerCase().replace('_','-')===speechLanguage.toLowerCase())
-        ??matchingVoices.find(voice=>voice.localService)
-        ??matchingVoices[0]
-
-      if(language==='हिन्दी'&&!selectedVoice){
-        setAudioState('idle')
-        notify(t('Hindi voice is not available on this device. Install or enable a Hindi (India) text-to-speech voice, then reload the page.'))
-        return
-      }
-
-      const narrationName=localizedContent(language,'destinations',d.id,'name',d.name)
-      const utterance=new SpeechSynthesisUtterance(`${narrationName}. ${d.history} ${d.architecture} ${d.culture}`)
-      utterance.lang=speechLanguage
-      if(selectedVoice)utterance.voice=selectedVoice
-      utterance.onstart=()=>{
-        if(requestId===narrationRequestRef.current)setAudioState('playing')
-      }
-      utterance.onend=()=>{
-        if(requestId===narrationRequestRef.current){
-          narrationRef.current=null
-          setAudioState('idle')
-        }
-      }
-      utterance.onerror=(event)=>{
-        if(requestId!==narrationRequestRef.current)return
-        narrationRef.current=null
-        setAudioState('idle')
-        if(event.error!=='canceled'&&event.error!=='interrupted'){
-          notify(t('Audio playback failed. Check your device text-to-speech settings and try again.'))
-        }
-      }
-
-      narrationRef.current=utterance
-      window.speechSynthesis.cancel()
-      window.speechSynthesis.speak(utterance)
-    }catch{
-      if(requestId===narrationRequestRef.current){
-        narrationRef.current=null
-        setAudioState('idle')
-        notify(t('Audio playback failed. Check your device text-to-speech settings and try again.'))
-      }
-    }
+  const playNarration=()=>{
+    if(!('speechSynthesis' in window)){notify(t('Audio narration is not supported by this browser'));return}
+    if(audioState==='paused'&&narrationRef.current){window.speechSynthesis.resume();setAudioState('playing');return}
+    if(audioState==='playing'){window.speechSynthesis.pause();setAudioState('paused');return}
+    const utterance=new SpeechSynthesisUtterance(`${d.name}. ${d.history} ${d.architecture} ${d.culture}`)
+    utterance.lang=language==='हिन्दी'?'hi-IN':'en-IN'
+    utterance.onend=()=>{narrationRef.current=null;setAudioState('idle')}
+    utterance.onerror=()=>{narrationRef.current=null;setAudioState('idle')}
+    narrationRef.current=utterance
+    window.speechSynthesis.speak(utterance)
+    setAudioState('playing')
   }
 
   const stopNarration=()=>{
-    narrationRequestRef.current+=1
     window.speechSynthesis?.cancel()
     narrationRef.current=null
     setAudioState('idle')
@@ -557,7 +466,7 @@ function DestinationDetails({notify}:{notify:(text:string)=>void}) {
         </article>
         <aside className="detail-aside">
           <div className="info-card"><h3>{t('Visitor Information')}</h3><div><span><Clock3/>{t('Sample hours')}</span><strong>{t(d.hours)}</strong></div><div><span><CalendarDays/>{t('Closure notes')}</span><strong>{t(d.closed)}</strong></div><div><span><Ticket/>{t('Sample Indian ticket')}</span><strong>{d.ticket===0?t('Free (verify)'):`₹${d.ticket} ${t('(verify)')}`}</strong></div><div><span><Globe2/>{t('Foreign ticket')}</span><strong>{d.foreignTicket !== undefined ? `₹${d.foreignTicket} ${t('(verify)')}` : t('Not available; verify')}</strong></div><div><span><Ticket/>{t('Booking information')}</span><strong>{t('No official booking integration; confirm directly with the venue.')}</strong></div><div><span><MapPin/>{t('Transport distance')}</span><strong>{t('Not verified; check directions in Google Maps.')}</strong></div><div><span><Clock3/>{t('Visit duration')}</span><strong>{t(d.duration)} {t('suggested')}</strong></div></div>
-          <div className="audio-card"><div className="audio-head"><span><Volume2 size={19}/></span><div><strong>{t('Audio Guide')}</strong><small>{language === 'हिन्दी' ? 'हिन्दी वर्णन · डेमो' : 'English narration · Demo'}</small></div></div><div className="audio-controls"><button type="button" aria-label={t(audioState==='loading'?'Preparing audio':audioState==='playing'?'Pause narration':audioState==='paused'?'Resume narration':'Play narration')} onClick={playNarration} disabled={audioState==='loading'}>{audioState==='loading'?<LoaderCircle size={18}/>:audioState==='playing'?<Pause size={18}/>:<Play size={18}/>} {t(audioState==='loading'?'Preparing audio':audioState==='playing'?'Pause':audioState==='paused'?'Resume narration':'Play narration')}</button><button type="button" aria-label={t('Stop narration')} onClick={stopNarration} disabled={audioState==='idle'}><X size={16}/>{t('Stop')}</button></div></div>
+          <div className="audio-card"><div className="audio-head"><span><Volume2 size={19}/></span><div><strong>{t('Audio Guide')}</strong><small>{language === 'हिन्दी' ? 'हिन्दी वर्णन · डेमो' : 'English narration · Demo'}</small></div></div><div className="audio-controls"><button aria-label={t(audioState==='playing'?'Pause narration':'Play narration')} onClick={playNarration}>{audioState==='playing'?<Pause size={18}/>:<Play size={18}/>} {t(audioState==='playing'?'Pause':audioState==='paused'?'Resume narration':'Play narration')}</button><button type="button" aria-label={t('Stop narration')} onClick={stopNarration} disabled={audioState==='idle'}><X size={16}/>{t('Stop')}</button></div></div>
           <a className="destination-map-link" href={`https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`} target="_blank" rel="noreferrer"><MapPin size={16}/> {t('Open location in Google Maps')} <ExternalLink size={14}/></a>
         </aside>
       </div>
