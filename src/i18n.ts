@@ -591,6 +591,7 @@ type ContentField = 'name' | 'category' | 'description' | 'history' | 'architect
 const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentField, string>>>> = {
   destinations: {
     'hawa-mahal': {
+      name: 'हवा महल',
       category: 'किले और महल',
       description: '953 नाज़ुक जालीदार खिड़कियों वाला प्रसिद्ध हवा महल।',
       history: 'महाराजा सवाई प्रताप सिंह ने 1799 में हवा महल बनवाया था। इसकी ऊँची जालीदार दीवार के पीछे से शाही महिलाएँ सड़क के उत्सव देख सकती थीं।',
@@ -599,6 +600,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'amer-fort': {
+      name: 'आमेर किला',
       category: 'किले और महल',
       description: 'राजपूत और मुगल वास्तुकला का भव्य पहाड़ी किला।',
       history: 'जयपुर से पहले आमेर कछवाहा राजपूतों की राजधानी था। किले का विस्तार कई पीढ़ियों में हुआ।',
@@ -607,6 +609,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'city-palace-jaipur': {
+      name: 'जयपुर सिटी पैलेस',
       category: 'किले और महल',
       description: 'गुलाबी शहर के केंद्र में स्थित भव्य शाही परिसर।',
       history: 'महाराजा सवाई जय सिंह द्वितीय ने इस महल का निर्माण कराया था। आज भी यहाँ संग्रहालय और शाही आवास हैं।',
@@ -615,6 +618,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'jantar-mantar': {
+      name: 'जंतर मंतर',
       category: 'ऐतिहासिक स्थल',
       description: 'UNESCO-सूचीबद्ध खगोलीय वेधशाला और सटीक वैज्ञानिक उपकरणों का अनूठा स्थल।',
       history: 'सवाई जय सिंह द्वितीय ने अठारहवीं सदी की शुरुआत में खगोलीय पिंडों का अध्ययन करने के लिए इस वेधशाला का निर्माण कराया।',
@@ -623,6 +627,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'mehrangarh-fort': {
+      name: 'मेहरानगढ़ किला',
       category: 'किले और महल',
       description: 'नीले शहर के ऊपर ऊँचाई पर बना भारत के सबसे बड़े किलों में से एक।',
       history: 'राव जोधा ने 1459 में मेहरानगढ़ की स्थापना की। इस किले ने सदियों तक जोधपुर की रक्षा की।',
@@ -631,6 +636,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'umaid-bhawan': {
+      name: 'उम्मेद भवन पैलेस',
       category: 'किले और महल',
       description: 'जोधपुर के ऊपर स्थित आर्ट डेको शैली का शाही महल।',
       history: 'सूखे के दौरान रोज़गार देने के लिए 1929 में महल का निर्माण शुरू कराया गया।',
@@ -639,6 +645,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'lake-pichola': {
+      name: 'पिछोला झील',
       category: 'झीलें और प्रकृति',
       description: 'महलों और अरावली पहाड़ियों से घिरी शांत कृत्रिम झील।',
       history: 'मेवाड़ के शासकों ने पिछोला झील का विस्तार किया। यह झील उदयपुर के विकास का अहम केंद्र बनी।',
@@ -647,6 +654,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थानीय जानकारी जाँचें)',
     },
     'city-palace-udaipur': {
+      name: 'उदयपुर सिटी पैलेस',
       category: 'किले और महल',
       description: 'मेवाड़ की कलात्मक परंपरा दिखाने वाला झील किनारे का महल परिसर।',
       history: 'महाराणा उदय सिंह द्वितीय ने 1559 में इसका निर्माण शुरू कराया।',
@@ -655,6 +663,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'jag-mandir': {
+      name: 'जग मंदिर',
       category: 'ऐतिहासिक स्थल',
       description: 'झील पिछोला के बीच संगमरमर का द्वीपीय महल।',
       history: 'मेवाड़ के शासकों ने इस द्वीपीय महल का विकास किया और इसे ग्रीष्मकालीन विश्राम-स्थल के रूप में इस्तेमाल किया।',
@@ -663,6 +672,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'jaisalmer-fort': {
+      name: 'जैसलमेर किला',
       category: 'किले और महल',
       description: 'थार मरुस्थल के बीचोंबीच बसा जीवंत सुनहरा बलुआ-पत्थर का किला।',
       history: 'रावल जैसल ने 1156 में इस किले की स्थापना की। यह पुराने व्यापारिक कारवाँ मार्ग पर स्थित था।',
@@ -671,6 +681,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'sam-sand-dunes': {
+      name: 'सम के रेतीले टीले',
       category: 'झीलें और प्रकृति',
       description: 'सूर्यास्त और सांस्कृतिक सफ़ारी के लिए प्रसिद्ध विशाल रेतीले टीले।',
       history: 'सम के रेत के टीले थार मरुस्थल और पुराने कारवाँ-बस्तियों के भू-दृश्य का हिस्सा हैं।',
@@ -679,6 +690,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थानीय सूचना जाँचें)',
     },
     'junagarh-fort': {
+      name: 'जूनागढ़ किला',
       category: 'किले और महल',
       description: 'समृद्ध सजावट वाले महलों और आँगनों का विशाल किला।',
       history: 'जूनागढ़ किला पंद्रहवीं सदी के अंत में बना और इसे कभी जीता नहीं जा सका।',
@@ -687,6 +699,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'pushkar-lake': {
+      name: 'पुष्कर झील',
       category: 'धार्मिक स्थल',
       description: 'घाटों और प्राचीन मंदिरों से घिरी पवित्र झील।',
       history: 'पुष्कर झील भारत के प्राचीन और पवित्र तीर्थस्थलों में से एक है।',
@@ -695,6 +708,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सूर्योदय से रात 9 बजे तक (स्थानीय सूचना जाँचें)',
     },
     'chittorgarh-fort': {
+      name: 'चित्तौड़गढ़ किला',
       category: 'ऐतिहासिक स्थल',
       description: 'राजपूत शौर्य और बलिदान से जुड़ा विशाल पहाड़ी किला।',
       history: 'चित्तौड़गढ़ मेवाड़ की ऐतिहासिक राजधानी था और इसने कई बड़े घेराव देखे।',
@@ -703,6 +717,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'सभी दिन खुला (स्थल से पुष्टि करें)',
     },
     'dilwara-temples': {
+      name: 'दिलवाड़ा मंदिर',
       category: 'धार्मिक स्थल',
       description: 'बारीक संगमरमर नक्काशी के लिए विश्वप्रसिद्ध जैन मंदिर।',
       history: 'जैन समुदायों ने इन संगमरमर मंदिरों का निर्माण ग्यारहवीं से तेरहवीं सदी के बीच कराया।',
@@ -711,6 +726,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'मंदिर के नियम बदल सकते हैं; जाने से पहले पुष्टि करें',
     },
     'ajmer-sharif-dargah': {
+      name: 'अजमेर शरीफ़ दरगाह',
       category: 'धार्मिक स्थल',
       description: 'अजमेर के पुराने शहर में स्थित प्रमुख सूफ़ी दरगाह।',
       history: 'यह दरगाह सूफ़ी संत ख़्वाजा मोइनुद्दीन चिश्ती से जुड़ी है।',
@@ -719,6 +735,7 @@ const hindiContent: Record<ContentKind, Record<string, Partial<Record<ContentFie
       closed: 'समय और प्रवेश नियम बदल सकते हैं; जाने से पहले पुष्टि करें',
     },
     'ana-sagar-lake': {
+      name: 'आनासागर झील',
       category: 'झीलें और प्रकृति',
       description: 'अजमेर शहर के पास स्थित ऐतिहासिक कृत्रिम झील।',
       history: 'परंपरा के अनुसार इस झील का निर्माण अजमेर के शासक अणाजी चौहान से जुड़ा है।',
