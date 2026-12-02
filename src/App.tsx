@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, TouchEvent as ReactTouchEvent } from 'react'
-import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown,
@@ -133,6 +133,11 @@ function AssetImage({ record, className = '', label, kind, showCredit = true }: 
 }
 
 function AppShell() {
+  const location = useLocation()
+  const exploreActive = location.pathname === '/explore'
+    || location.pathname.startsWith('/destination/')
+    || location.pathname === '/map'
+    || location.pathname === '/hotels'
   const [menuOpen, setMenuOpen] = useState(false)
   const [storedLanguage, setLanguage] = useStored('ym-language', 'English')
   const language: Language = storedLanguage === 'हिन्दी' ? 'हिन्दी' : 'English'
@@ -172,11 +177,11 @@ function AppShell() {
             {menuOpen ? <X /> : <Menu />}
           </button>
           <nav className={menuOpen ? 'nav-links open' : 'nav-links'} aria-label={t('Main navigation')}>
-            <Link to="/" onClick={() => setMenuOpen(false)}>{t('Home')}</Link>
-            <Link to="/explore" onClick={() => setMenuOpen(false)}>{t('Explore')}</Link>
-            <Link to="/planner" onClick={() => setMenuOpen(false)}>{t('Smart Trip Planner')}</Link>
-            <Link to="/buddies" onClick={() => setMenuOpen(false)}>{t('Travel Buddy')}</Link>
-            <Link to="/experiences" onClick={() => setMenuOpen(false)}>{t('Local Experiences')}</Link>
+            <NavLink to="/" end className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMenuOpen(false)}>{t('Home')}</NavLink>
+            <NavLink to="/explore" className={({ isActive }) => isActive || exploreActive ? 'active' : ''} onClick={() => setMenuOpen(false)}>{t('Explore')}</NavLink>
+            <NavLink to="/planner" className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMenuOpen(false)}>{t('Smart Trip Planner')}</NavLink>
+            <NavLink to="/buddies" className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMenuOpen(false)}>{t('Travel Buddy')}</NavLink>
+            <NavLink to="/experiences" className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMenuOpen(false)}>{t('Local Experiences')}</NavLink>
           </nav>
           <div className="nav-actions">
             <label className="language-select">
