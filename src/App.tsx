@@ -492,7 +492,8 @@ function DestinationDetails({notify}:{notify:(text:string)=>void}) {
         return
       }
 
-      const utterance=new SpeechSynthesisUtterance(`${d.name}. ${d.history} ${d.architecture} ${d.culture}`)
+      const narrationName=localizedContent(language,'destinations',d.id,'name',d.name)
+      const utterance=new SpeechSynthesisUtterance(`${narrationName}. ${d.history} ${d.architecture} ${d.culture}`)
       utterance.lang=speechLanguage
       if(selectedVoice)utterance.voice=selectedVoice
       utterance.onstart=()=>{
