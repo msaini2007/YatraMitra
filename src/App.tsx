@@ -74,9 +74,14 @@ function useStored<T>(key: string, initial: T) {
     return () => window.removeEventListener(`ym-storage-${key}`, sync)
   }, [key])
   const update = (next: T) => {
-    setValue(next)
-    localStorage.setItem(key, JSON.stringify(next))
-    window.dispatchEvent(new CustomEvent(`ym-storage-${key}`, {detail: next}))
+    try {
+      localStorage.setItem(key, JSON.stringify(next))
+      setValue(next)
+      window.dispatchEvent(new CustomEvent(`ym-storage-${key}`, { detail: next }))
+    } catch {
+      // Keep the current in-memory state when browser storage is unavailable or full.
+      setValue(next)
+    }
   }
   return [value, update] as const
 }
@@ -140,7 +145,8 @@ function AppShell() {
     || location.pathname === '/hotels'
   const [menuOpen, setMenuOpen] = useState(false)
   const [storedLanguage, setLanguage] = useStored('ym-language', 'English')
-  const language: Language = storedLanguage === 'हिन्दी' ? 'हिन्दी' : 'English'
+  const supportedLanguages: Language[] = ['English', 'हिन्दी', 'Español', 'Français', '日本語', '中文']
+  const language: Language = supportedLanguages.includes(storedLanguage as Language) ? (storedLanguage as Language) : 'English'
   const [user, setUser] = useStored<{name:string;email:string}|null>('ym-user', null)
   const [toast, setToast] = useState<Toast | null>(null)
   const navigate = useNavigate()
@@ -151,7 +157,8 @@ function AppShell() {
   }, [language, setLanguage, storedLanguage])
 
   useEffect(() => {
-    document.documentElement.lang = language === 'हिन्दी' ? 'hi' : 'en'
+    const htmlLang: Record<Language, string> = { English: 'en', 'हिन्दी': 'hi', 'Español': 'es', 'Français': 'fr', '日本語': 'ja', '中文': 'zh' }
+    document.documentElement.lang = htmlLang[language]
     document.title = translate(language,'YatraMitra — Explore Rajasthan, Travel Smarter')
   }, [language])
 
@@ -187,7 +194,12 @@ function AppShell() {
             <label className="language-select">
               <Languages size={16} />
               <select aria-label={t('Display language')} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-                <option>English</option><option>हिन्दी</option>
+                <option>English</option>
+                <option>हिन्दी</option>
+                <option>Español</option>
+                <option>Français</option>
+                <option>日本語</option>
+                <option>中文</option>
               </select>
               <ChevronDown size={14} />
             </label>
@@ -223,7 +235,7 @@ function AppShell() {
       </main>
 
       <Footer />
-      {toast && <div className="toast" key={toast.id}><Check size={18} /> {toast.text}</div>}
+      {toast && <div className="toast" key={toast.id} role="status" aria-live="polite" aria-atomic="true"><Check size={18} /> {toast.text}</div>}
     </div>
     </LanguageContext.Provider>
   )
@@ -296,7 +308,7 @@ function Home({ notify }: { notify: (text:string)=>void }) {
         <div className="section-heading centered"><div><span className="kicker">{t('FIND YOUR EXPERIENCE')}</span><h2>{t('Explore by Category')}</h2></div></div>
         <div className="category-grid">
           {categories.map(({name,icon:Icon,color})=>(
-            <Link className="category-card" to={`/explore?category=${encodeURIComponent(name==='Local Food'?'Food':name)}`} key={name}>
+            <Link className="category-card" to={name==='Local Food'?'/experiences?type=Food':name==='Shopping & Handicrafts'?'/experiences?type=Shopping':`/explore?category=${encodeURIComponent(name)}`} key={name}>
               <span style={{background:`${color}16`, color}}><Icon size={28}/></span>
               <strong>{t(name)}</strong>
               <ArrowRight size={17}/>
@@ -397,6 +409,30 @@ function DestinationCard({d,list=false}:{d:Destination;list?:boolean}) {
   )
 }
 
+function splitSentences(text: string) {
+  const parts: { text: string; start: number; end: number }[] = []
+  const regex = /[^.!?।。！？]+[.!?।。！？]*/g
+  let match: RegExpExecArray | null
+  while ((match = regex.exec(text))) {
+    const raw = match[0]
+    const value = raw.trim()
+    if (value) {
+      const start = match.index + (raw.length - raw.trimStart().length)
+      parts.push({ text: value, start, end: start + value.length })
+    }
+  }
+  return parts
+}
+
+function buildNarrationText(destination: Destination, lang: Language) {
+  const name = localizedContent(lang, 'destinations', destination.id, 'name', destination.name)
+  const description = localizedContent(lang, 'destinations', destination.id, 'description', destination.description)
+  const history = localizedContent(lang, 'destinations', destination.id, 'history', destination.history)
+  const architecture = localizedContent(lang, 'destinations', destination.id, 'architecture', destination.architecture)
+  const culture = localizedContent(lang, 'destinations', destination.id, 'culture', destination.culture)
+  return `${name}. ${description} ${history} ${architecture} ${culture}`
+}
+
 function DestinationDetails({notify}:{notify:(text:string)=>void}) {
   const { language, t } = useI18n()
   const {id}=useParams()
@@ -404,14 +440,52 @@ function DestinationDetails({notify}:{notify:(text:string)=>void}) {
   const d=localizedDestination(foundDestination??destinations[0], language)
   const [saved,setSaved]=useStored<string[]>('ym-saved-destinations',[])
   const isSaved=saved.includes(d.id)
-  const [audioState,setAudioState]=useState<'idle'|'playing'|'paused'>('idle')
+  const [audioState,setAudioState]=useState<'idle'|'playing'|'paused'|'loading'>('idle')
+  const [narrationLang, setNarrationLang] = useState<Language>('English')
+  const [subtitlesOn, setSubtitlesOn] = useState(true)
+  const [subtitleLines, setSubtitleLines] = useState<string[]>([])
+  const [activeLine, setActiveLine] = useState(-1)
   const [previewOpen,setPreviewOpen]=useState(false)
-  const narrationRef=useRef<SpeechSynthesisUtterance|null>(null)
+  const audioRef=useRef<HTMLAudioElement | null>(null)
+  const audioUrlRef=useRef<string|null>(null)
+  const narrationRequestRef=useRef<AbortController|null>(null)
+  const engineRef=useRef<'elevenlabs'|null>(null)
+  const linesRef=useRef<{text:string;start:number;end:number}[]>([])
+  const transcriptRef=useRef<HTMLDivElement|null>(null)
   const previewTriggerRef=useRef<HTMLButtonElement|null>(null)
   const previewCloseRef=useRef<HTMLButtonElement|null>(null)
   const nearbyDestinations=destinations.filter((destination)=>destination.city===d.city&&destination.id!==d.id)
+  const nearbyFood=experiences.filter((experience)=>experience.type==='Food'&&experience.city===d.city)
+  const nearbyShopping=experiences.filter((experience)=>experience.type==='Shopping'&&experience.city===d.city)
 
-  useEffect(()=>()=>{window.speechSynthesis?.cancel()},[id])
+  const cleanupAudio=()=>{
+    if (audioRef.current) {
+      audioRef.current.ontimeupdate=null
+      audioRef.current.onended=null
+      audioRef.current.onerror=null
+      audioRef.current.pause()
+      audioRef.current.src=''
+      audioRef.current=null
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current)
+      audioUrlRef.current=null
+    }
+  }
+
+  useEffect(()=>()=>{
+    narrationRequestRef.current?.abort()
+    cleanupAudio()
+    engineRef.current = null
+    setAudioState('idle')
+    setActiveLine(-1)
+    setSubtitleLines([])
+  },[id])
+
+  useEffect(()=>{
+    const line=transcriptRef.current?.querySelector('.subtitle-line.active')
+    line?.scrollIntoView({ block:'nearest', behavior:'smooth' })
+  },[activeLine, subtitlesOn])
   useEffect(()=>{
     if(!previewOpen)return
     const previousOverflow=document.body.style.overflow
@@ -423,23 +497,117 @@ function DestinationDetails({notify}:{notify:(text:string)=>void}) {
     return ()=>{document.body.style.overflow=previousOverflow;document.removeEventListener('keydown',closeOnEscape);previewTrigger?.focus()}
   },[previewOpen])
 
-  const playNarration=()=>{
-    if(!('speechSynthesis' in window)){notify(t('Audio narration is not supported by this browser'));return}
-    if(audioState==='paused'&&narrationRef.current){window.speechSynthesis.resume();setAudioState('playing');return}
-    if(audioState==='playing'){window.speechSynthesis.pause();setAudioState('paused');return}
-    const utterance=new SpeechSynthesisUtterance(`${d.name}. ${d.history} ${d.architecture} ${d.culture}`)
-    utterance.lang=language==='हिन्दी'?'hi-IN':'en-IN'
-    utterance.onend=()=>{narrationRef.current=null;setAudioState('idle')}
-    utterance.onerror=()=>{narrationRef.current=null;setAudioState('idle')}
-    narrationRef.current=utterance
-    window.speechSynthesis.speak(utterance)
-    setAudioState('playing')
+  const playNarration=async ()=>{
+    if (audioState === 'playing') {
+      audioRef.current?.pause()
+      setAudioState('paused')
+      return
+    }
+    if (audioState === 'paused') {
+      try {
+        await audioRef.current?.play()
+        setAudioState('playing')
+      } catch {
+        setAudioState('idle')
+        setActiveLine(-1)
+        notify(t('ElevenLabs narration could not be resumed'))
+      }
+      return
+    }
+
+    const text = buildNarrationText(d, narrationLang)
+    const lines = splitSentences(text)
+    linesRef.current = lines
+    setSubtitleLines(lines.map((line) => line.text))
+    setActiveLine(-1)
+    setAudioState('loading')
+
+    const request = new AbortController()
+    narrationRequestRef.current = request
+    try {
+      const response = await fetch('/api/narration', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+        signal: request.signal,
+      })
+      if (!response.ok) {
+        let detail = ''
+        try {
+          const errorBody = await response.json() as {
+            error?: unknown
+            detail?: unknown
+          }
+          const nestedDetail = errorBody.detail
+          if (typeof errorBody.error === 'string') {
+            detail = errorBody.error
+          } else if (typeof nestedDetail === 'string') {
+            detail = nestedDetail
+          } else if (
+            nestedDetail !== null
+            && typeof nestedDetail === 'object'
+            && 'message' in nestedDetail
+            && typeof nestedDetail.message === 'string'
+          ) {
+            detail = nestedDetail.message
+          }
+        } catch {
+          detail = await response.text().catch(() => '')
+        }
+        throw new Error(detail || `ElevenLabs request failed (${response.status})`)
+      }
+      const blob = await response.blob()
+      if (!blob.size) throw new Error('ElevenLabs returned no audio')
+      if (request.signal.aborted || narrationRequestRef.current !== request) return
+
+      const url = URL.createObjectURL(blob)
+      const audio = new Audio(url)
+      audioUrlRef.current = url
+      audioRef.current = audio
+      engineRef.current = 'elevenlabs'
+      audio.ontimeupdate = () => {
+        const list = linesRef.current
+        if (!list.length || !audio.duration || !isFinite(audio.duration)) return
+        const pos = (audio.currentTime / audio.duration) * text.length
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (list[i].start <= pos) { setActiveLine(i); break }
+        }
+      }
+      audio.onended = () => {
+        setAudioState('idle')
+        setActiveLine(-1)
+        engineRef.current = null
+        cleanupAudio()
+      }
+      audio.onerror = () => {
+        setAudioState('idle')
+        setActiveLine(-1)
+        engineRef.current = null
+        cleanupAudio()
+        notify(t('ElevenLabs narration could not be played'))
+      }
+      await audio.play()
+      if (narrationRequestRef.current === request) setAudioState('playing')
+    } catch (error) {
+      cleanupAudio()
+      if (request.signal.aborted) return
+      setAudioState('idle')
+      setActiveLine(-1)
+      const message = error instanceof Error ? error.message : t('Unknown error')
+      notify(`${t('ElevenLabs narration failed')}: ${message}`)
+    } finally {
+      if (narrationRequestRef.current === request) narrationRequestRef.current = null
+    }
   }
 
   const stopNarration=()=>{
-    window.speechSynthesis?.cancel()
-    narrationRef.current=null
+    narrationRequestRef.current?.abort()
+    narrationRequestRef.current = null
+    engineRef.current = null
+    cleanupAudio()
     setAudioState('idle')
+    setActiveLine(-1)
+    setSubtitleLines([])
   }
 
   if(!foundDestination)return <NotFound/>
@@ -462,11 +630,87 @@ function DestinationDetails({notify}:{notify:(text:string)=>void}) {
           <section className="detail-two-col"><div><h3>{t('Architecture')}</h3><p>{d.architecture}</p></div><div><h3>{t('Cultural Importance')}</h3><p>{d.culture}</p></div></section>
           <section className="detail-two-col"><div><h3>{t('Best time to visit')}</h3><p>{t('October to March is generally more comfortable for sightseeing across Rajasthan. Check a current forecast and venue notices before travel.')}</p></div><div><h3>{t('Visitor tips')}</h3><p>{t('Opening hours, weekly closures and sample ticket prices may change. Confirm with the venue, follow posted access and photography rules, and carry water and sun protection.')}</p></div></section>
           <section><h2>{t('Nearby attractions')}</h2>{nearbyDestinations.length?<ul className="nearby-destinations">{nearbyDestinations.map((destination)=><li key={destination.id}><Link to={`/destination/${destination.id}`}>{localizedContent(language,'destinations',destination.id,'name',destination.name)}</Link><span>{destination.city}</span></li>)}</ul>:<p>{t('No other listed attractions in this city.')}</p>}</section>
-          <section className="gallery"><h2>{t('Photography')}</h2><p>{t('One verified photograph is available for this listing; a multi-photo gallery is not available yet.')}</p><button ref={previewTriggerRef} type="button" className="destination-photo-preview" aria-label={`${t('Preview photo')}: ${d.name}`} onClick={()=>setPreviewOpen(true)}><AssetImage record={d.image} showCredit={false}/></button>{d.image.source_url&&<p className="photo-source-link">{t('Photo source')}: <a href={d.image.source_url} target="_blank" rel="noreferrer">{d.image.source_name}</a>{d.image.author&&<> · {d.image.author}</>}{d.image.license&&<> · {d.image.license_url?<a href={d.image.license_url} target="_blank" rel="noreferrer">{d.image.license}</a>:d.image.license}</>}</p>}</section>
+          <section className="gallery"><h2>{t('Photography')}</h2><p>{t('One verified photograph is available for this listing; a multi-photo gallery is not available yet.')}</p><button ref={previewTriggerRef} type="button" className="destination-photo-preview" aria-label={`${t('Preview photo')}: ${d.name}`} onClick={()=>setPreviewOpen(true)}><AssetImage record={d.image} showCredit={false}/></button>{d.image.source_url&&<p className="photo-source-link">{t('Photo source')}: <a href={d.image.source_url} target="_blank" rel="noreferrer">{d.image.source_name}</a>{d.image.author?` · ${d.image.author}`:''}{d.image.license?` · ${d.image.license}`:''}</p>}</section>
+
+          {d.recommendations && (
+            <section className="recommendations-section">
+              <h2><Sparkles size={18}/> {t('Local Highlights')}</h2>
+              {d.recommendations.food.length > 0 && (
+                <div className="recommendation-group">
+                  <h3><Utensils size={15}/> {t('Food')} <span className="recommendation-count">({d.recommendations.food.length})</span><Link className="recommendation-browse" to={`/experiences?type=Food&city=${encodeURIComponent(d.city)}`}>{t('Browse food')} <ArrowRight size={14}/></Link></h3>
+                  <ul className="recommendation-cards">
+                    {d.recommendations.food.map((item, i) => (
+                      <li key={item}>
+                        {nearbyFood[i % Math.max(nearbyFood.length, 1)] && <AssetImage record={nearbyFood[i % nearbyFood.length].image} label={item} kind="food" showCredit={false}/>}
+                        <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item} ${d.city}, Rajasthan`)}`} target="_blank" rel="noreferrer">
+                          <span>{item}</span><small>{t('Search nearby in')} {d.city} <ExternalLink size={12}/></small>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {d.recommendations.shopping.length > 0 && (
+                <div className="recommendation-group">
+                  <h3><ShoppingBag size={15}/> {t('Shopping')} <span className="recommendation-count">({d.recommendations.shopping.length})</span><Link className="recommendation-browse" to={`/experiences?type=Shopping&city=${encodeURIComponent(d.city)}`}>{t('Browse crafts')} <ArrowRight size={14}/></Link></h3>
+                  <ul className="recommendation-cards">
+                    {d.recommendations.shopping.map((item, i) => (
+                      <li key={item}>
+                        {nearbyShopping[i % Math.max(nearbyShopping.length, 1)] && <AssetImage record={nearbyShopping[i % nearbyShopping.length].image} label={item} kind="shopping" showCredit={false}/>}
+                        <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item} ${d.city}, Rajasthan`)}`} target="_blank" rel="noreferrer">
+                          <span>{item}</span><small>{t('Search nearby in')} {d.city} <ExternalLink size={12}/></small>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
         </article>
         <aside className="detail-aside">
           <div className="info-card"><h3>{t('Visitor Information')}</h3><div><span><Clock3/>{t('Sample hours')}</span><strong>{t(d.hours)}</strong></div><div><span><CalendarDays/>{t('Closure notes')}</span><strong>{t(d.closed)}</strong></div><div><span><Ticket/>{t('Sample Indian ticket')}</span><strong>{d.ticket===0?t('Free (verify)'):`₹${d.ticket} ${t('(verify)')}`}</strong></div><div><span><Globe2/>{t('Foreign ticket')}</span><strong>{d.foreignTicket !== undefined ? `₹${d.foreignTicket} ${t('(verify)')}` : t('Not available; verify')}</strong></div><div><span><Ticket/>{t('Booking information')}</span><strong>{t('No official booking integration; confirm directly with the venue.')}</strong></div><div><span><MapPin/>{t('Transport distance')}</span><strong>{t('Not verified; check directions in Google Maps.')}</strong></div><div><span><Clock3/>{t('Visit duration')}</span><strong>{t(d.duration)} {t('suggested')}</strong></div></div>
-          <div className="audio-card"><div className="audio-head"><span><Volume2 size={19}/></span><div><strong>{t('Audio Guide')}</strong><small>{language === 'हिन्दी' ? 'हिन्दी वर्णन · डेमो' : 'English narration · Demo'}</small></div></div><div className="audio-controls"><button aria-label={t(audioState==='playing'?'Pause narration':'Play narration')} onClick={playNarration}>{audioState==='playing'?<Pause size={18}/>:<Play size={18}/>} {t(audioState==='playing'?'Pause':audioState==='paused'?'Resume narration':'Play narration')}</button><button type="button" aria-label={t('Stop narration')} onClick={stopNarration} disabled={audioState==='idle'}><X size={16}/>{t('Stop')}</button></div></div>
+          <div className="audio-card">
+            <div className="audio-head">
+              <span>{audioState === 'loading' ? <LoaderCircle className="animate-spin" size={19}/> : <Volume2 size={19}/>}</span>
+              <div className="audio-head-info">
+                <div className="audio-title">
+                  <strong>{t('Audio Guide')}</strong>
+                  <small>{t(audioState==='playing'?'Narration playing':audioState==='paused'?'Narration paused':audioState==='loading'?'Preparing narration':'Choose a language to listen')}</small>
+                </div>
+                <select
+                  aria-label={t('Narration language')}
+                  value={narrationLang}
+                  disabled={audioState==='loading'}
+                  onChange={(event)=>{stopNarration();setNarrationLang(event.target.value as Language)}}
+                >
+                  {(['English','हिन्दी','Español','Français','日本語','中文'] as Language[]).map((value)=>(
+                    <option key={value} value={value}>{value}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="audio-controls">
+              <button disabled={audioState === 'loading'} aria-label={t(audioState==='playing'?'Pause narration':'Play narration')} onClick={playNarration}>
+                {audioState==='playing'?<Pause size={18}/>:<Play size={18}/>}
+                {t(audioState==='playing'?'Pause':audioState==='paused'?'Resume narration':audioState === 'loading' ? 'Loading...' : 'Play narration')}
+              </button>
+              <button type="button" className={`audio-cc-btn ${subtitlesOn?'active':''}`} aria-pressed={subtitlesOn} aria-label={t('Subtitles')} onClick={()=>setSubtitlesOn(!subtitlesOn)}>
+                {t('Subtitles')}
+              </button>
+              <button type="button" aria-label={t('Stop narration')} onClick={stopNarration} disabled={audioState==='idle'}>
+                <X size={16}/>{t('Stop')}
+              </button>
+            </div>
+            {subtitlesOn && subtitleLines.length > 0 && audioState !== 'idle' && (
+              <div className="audio-transcript" ref={transcriptRef} aria-live="polite">
+                {subtitleLines.map((line, index) => (
+                  <p key={index} className={`subtitle-line ${index === activeLine ? 'active' : ''}`}>{line}</p>
+                ))}
+              </div>
+            )}
+            {audioState === 'loading' && <p className="audio-loading-note">{t('Loading...')}</p>}
+          </div>
           <a className="destination-map-link" href={`https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`} target="_blank" rel="noreferrer"><MapPin size={16}/> {t('Open location in Google Maps')} <ExternalLink size={14}/></a>
         </aside>
       </div>
@@ -1445,8 +1689,14 @@ function TravelBuddies({notify}:{notify:(text:string)=>void}) {
 
 function LocalExperiences() {
   const { language, t } = useI18n()
-  const [type,setType]=useState('All')
-  const [city,setCity]=useState('All')
+  const [type,setType]=useState(()=>{
+    const requestedType=new URLSearchParams(window.location.search).get('type')
+    return requestedType==='Food'||requestedType==='Shopping'?requestedType:'All'
+  })
+  const [city,setCity]=useState(()=>{
+    const requestedCity=new URLSearchParams(window.location.search).get('city')
+    return requestedCity&&experiences.some((experience)=>experience.city===requestedCity)?requestedCity:'All'
+  })
   const [query,setQuery]=useState('')
   const [previewId,setPreviewId]=useState<string|null>(null)
   const triggerRef=useRef<HTMLButtonElement|null>(null)
@@ -1546,7 +1796,7 @@ function AuthPage({mode,notify}:{mode:'login'|'signup'|'forgot';notify:(text:str
 function Profile({user,logout,notify}:{user:{name:string;email:string};logout:()=>void;notify:(text:string)=>void}) {
   const { t } = useI18n()
   const [saved]=useStored<string[]>('ym-saved-destinations',[])
-  const [itineraries]=useStored<any[]>('ym-itineraries',[])
+  const [itineraries]=useStored<PlannerTrip[]>('ym-itineraries',[])
   return (
     <div className="page profile-page">
       <div className="container">

@@ -133,10 +133,17 @@ export const foodImageRecords: Record<string, FoodImageRecord> = {
   ghewar: {
     id: 'ghewar',
     name: 'Ghewar',
+<<<<<<< HEAD
     image_url: 'https://lmbsweets.com/wp-content/uploads/2026/05/rabdi-2.jpg',
     image_source: 'LMB Sweets (user-provided image)',
     image_source_url: 'https://lmbsweets.com/wp-content/uploads/2026/05/rabdi-2.jpg',
     image_alt: 'Rabdi ghewar, a traditional Rajasthani ghewar topped with rabri, from LMB Sweets.',
+=======
+    image_url: 'https://pushmycart.com/cdn/shop/files/ChatGPT_Image_Jul_8_2026_04_19_59_PM.png?v=1783507850&width=533',
+    image_source: 'PushMyCart (user-provided image)',
+    image_source_url: 'https://pushmycart.com/cdn/shop/files/ChatGPT_Image_Jul_8_2026_04_19_59_PM.png?v=1783507850&width=533',
+    image_alt: 'Rajasthani ghewar dessert, using the image selected by the YatraMitra project owner.',
+>>>>>>> a7fb2d5 (Update project files)
     image_verified: true,
     author: null,
     license: null,
