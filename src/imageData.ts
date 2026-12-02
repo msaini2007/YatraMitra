@@ -133,7 +133,7 @@ export const foodImageRecords: Record<string, FoodImageRecord> = {
   ghewar: {
     id: 'ghewar',
     name: 'Ghewar',
-    image_url: 'https://pushmycart.com/cdn/shop/files/ChatGPT_Image_Jul_8_2026_04_19_59_PM.png?v=1783507850&width=533',
+    image_url: 'https://share.google/UJo93eqMHoPLEdTjb',
     image_source: 'PushMyCart (user-provided image)',
     image_source_url: 'https://pushmycart.com/cdn/shop/files/ChatGPT_Image_Jul_8_2026_04_19_59_PM.png?v=1783507850&width=533',
     image_alt: 'Rajasthani ghewar dessert, using the image selected by the YatraMitra project owner.',
